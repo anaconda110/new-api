@@ -20,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/MoeForge/moego/ojson"
@@ -50,6 +51,13 @@ func Distribute() func(c *gin.Context) {
 		if err != nil {
 			abortWithOpenAiMessage(c, invalidRequestStatus(err), i18n.T(c, i18n.MsgDistributorInvalidRequest, map[string]any{"Error": err.Error()}))
 			return
+		}
+		// Global model alias: lets legacy clients sending bare model names
+		// (e.g. gpt-4o) hit channels that have been migrated to namespaced
+		// ids (openai/gpt-4o). Single hop; aliases are not chained.
+		if alias := setting.GetGlobalModelAlias(modelRequest.Model); alias != "" && alias != modelRequest.Model {
+			common.SetContextKey(c, constant.ContextKeyModelAliasedFrom, modelRequest.Model)
+			modelRequest.Model = alias
 		}
 		_, pinned, _ := constraints.ResolvedPin()
 		if !pinned {
