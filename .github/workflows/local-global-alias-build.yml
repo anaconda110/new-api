@@ -1,0 +1,45 @@
+name: Build local arm64 image (GlobalModelAlias)
+
+on:
+  push:
+    branches:
+      - local/global-model-alias
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      - name: Build arm64 image
+        run: docker buildx build --platform linux/arm64 -t new-api:local --load .
+
+      - name: Save image tarball
+        run: docker save new-api:local | gzip -1 > new-api-arm64-image.tar.gz
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: new-api-arm64-image
+          path: new-api-arm64-image.tar.gz
+          retention-days: 30
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@c99871dec2022cc055c062a10cc1a1310835ceb4 # v4.3.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        run: |
+          docker tag new-api:local ghcr.io/${{ github.repository_owner }}/new-api:rc53-globalalias-arm64
+          docker push ghcr.io/${{ github.repository_owner }}/new-api:rc53-globalalias-arm64
